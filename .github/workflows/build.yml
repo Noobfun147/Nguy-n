@@ -6,14 +6,12 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        shell: bash
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Prepare source
+        shell: bash
         run: |
           if [ -f build.gradle.kts ]; then
             echo "SRC=." >> $GITHUB_ENV
@@ -33,23 +31,29 @@ jobs:
           java-version: 17
 
       - name: Install Android SDK 35
+        shell: bash
         run: |
           SDKM=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -1)
           yes | $SDKM --licenses > /dev/null || true
           $SDKM "platforms;android-35" "build-tools;35.0.0" > /dev/null
 
-      - name: Setup Gradle 8.10.2
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
 
       - name: Build debug APK
+        shell: bash
         working-directory: ${{ env.SRC }}
-        run: gradle assembleDebug --no-daemon --console=plain 2>&1 | tee $GITHUB_WORKSPACE/build.log
+        run: |
+          gradle assembleDebug --no-daemon --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          test ${PIPESTATUS[0]} -eq 0
 
       - name: Show errors
         if: failure()
-        run: grep -n -E "^e: |error:|What went wrong|Unresolved" -A4 build.log | head -80 || true
+        shell: bash
+        run: |
+          grep -n -E "^e: |error:|What went wrong|Unresolved" -A4 build.log | head -80 || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -64,3 +68,4 @@ jobs:
         with:
           name: build-log
           path: build.log
+          if-no-files-found: ignore
